@@ -32,7 +32,7 @@ render st = do
       clearScreen
       setCursorPosition 0 0
       case buffer st of
-        TextFile zip _ _ -> do
+        TextFile zip _ _ _ -> do
           lineNumbers zip 1 h
           bufferContent zip (h-2) (w - lineOffset)
         Tutorial -> tutorialScreen
@@ -48,7 +48,7 @@ modeLine h w st = do
   let content = if cmdMode st
                 then ":\"" ++ (reverse . command $ st) ++ "\""
                 else case buffer st of
-                       TextFile _ path unsav ->
+                       TextFile _ path unsav _ ->
                          let fileName = case path of "" -> "No file open"
                                                      _ -> path
                          in if unsav then "*" ++ fileName
@@ -105,8 +105,7 @@ bufferContent (TextZipper (xs,ys) col) h w = do
   putStr " "
   setSGR [Reset]
 
-  --print (Buffer (xs,ys) col)
-bufferContent _ _ _ = error "???"
+  --print (TextZipper (xs,ys) col)
 
 formatLine :: String -> String
 formatLine line = go line 0

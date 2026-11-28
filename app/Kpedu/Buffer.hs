@@ -4,8 +4,13 @@ module Kpedu.Buffer where
 import Data.Text (Text)
 import qualified Data.Text as T
 
+-- | Size limit on undo history
+undoLimit :: Int
+undoLimit = 500
+
 type Col = Int
 type FSZipper = ([FilePath],[FilePath])
+type History = ([TextZipper],[TextZipper])
 
 data TextZipper = TextZipper ([Text], [Text]) Col
   deriving (Show)
@@ -13,6 +18,7 @@ data TextZipper = TextZipper ([Text], [Text]) Col
 data Buffer = TextFile { textZipper :: TextZipper
                        , filePath :: String
                        , unsaved :: Bool
+                       , history :: History
                        }
             | Folder { fsZipper :: FSZipper
                      , folderPath :: String
@@ -20,7 +26,24 @@ data Buffer = TextFile { textZipper :: TextZipper
             | Tutorial
             deriving (Show)
 
--- Text files
+-- Text file
+applyChange :: Buffer -> (TextZipper -> TextZipper) -> Bool -> Buffer
+applyChange (TextFile zip p unsav (undo,redo)) f modify =
+  let newZip = f zip
+  in if modify
+     then if length undo > undoLimit then TextFile newZip p True (zip:init undo,[])
+            else TextFile newZip p True (zip:undo,[])
+     else TextFile newZip p unsav (undo,redo)
+
+undoChange :: Buffer -> Buffer
+undoChange (TextFile zip p _ (undo:us,redo)) = TextFile undo p True (us,zip:redo)
+undoChange (TextFile zip p unsav ([],redo)) = TextFile zip p unsav ([],redo)
+
+redoChange :: Buffer -> Buffer
+redoChange (TextFile zip p _ (undo,redo:rs)) = TextFile redo p True (zip:undo,rs)
+redoChange (TextFile zip p unsav (undo,[])) = TextFile zip p unsav (undo,[])
+
+-- Text zipper
 initTextZipper :: String -> TextZipper
 initTextZipper t = TextZipper ([], T.lines . T.pack $ t) 0
 
@@ -57,13 +80,13 @@ bottom (TextZipper (ctx, xs) _) = TextZipper (reverse xs ++ ctx, []) 0
 top :: TextZipper -> TextZipper
 top (TextZipper (ctx, xs) _) = TextZipper ([], reverse ctx ++ xs) 0
 
-insertChar :: TextZipper -> Char -> TextZipper
-insertChar (TextZipper (ctx, (x:xs)) r) '\n' =
+insertChar :: Char -> TextZipper -> TextZipper
+insertChar '\n' (TextZipper (ctx, (x:xs)) r) =
   let lineBeg = T.take r x
       lineEnd = T.drop r x
   in TextZipper (lineBeg : ctx, lineEnd:xs) 0
-insertChar (TextZipper (ctx, []) r) c = TextZipper (ctx, [T.singleton c]) r
-insertChar (TextZipper (ctx, (x:xs)) r) c =
+insertChar c (TextZipper (ctx, []) r) = TextZipper (ctx, [T.singleton c]) r
+insertChar c (TextZipper (ctx, (x:xs)) r) =
   TextZipper (ctx, ((T.snoc (T.take r x) c) `T.append` T.drop r x) : xs) (r+1)
 
 deleteChar :: TextZipper -> TextZipper

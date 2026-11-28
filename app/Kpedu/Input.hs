@@ -10,14 +10,14 @@ import Data.List (isPrefixOf, elemIndex)
 
 -- | Commands which can be autofilled
 commands :: [String]
-commands = ["open"
-           ,"fault"
-           ,"quit"
-           ,"tutorial"
-           ,"write"
-           ,"!open"
-           ,"!quit"
-           ,"!tutorial"]
+commands = [ "open"
+           , "fault"
+           , "quit"
+           , "tutorial"
+           , "write"
+           , "!open"
+           , "!quit"
+           , "!tutorial"]
 
 input :: KpeduState -> IO KpeduState
 input st = do
@@ -32,18 +32,18 @@ input st = do
       _ -> return st { command = input : (command st) }
     else
     case buffer st of
-      TextFile zip _ _ ->
+      TextFile zip _ _ _ ->
         let textFile = buffer st
         in case input of
+          -- Modifying
           '\CAN' -> return st { cmdMode = True }
-          '\DEL' -> return st { buffer = textFile { textZipper = deleteCharBack zip
-                                                  , unsaved = True }}
-          '\ESC' -> return st { buffer = textFile { textZipper = deleteChar zip
-                                                  , unsaved = True }}
-          '\EOT' -> return st { buffer = textFile { textZipper = deleteChar zip
-                                                  , unsaved = True }}
-          '\v' -> return st { buffer = textFile { textZipper = deleteLine zip
-                                                , unsaved = True }}
+          '\DEL' -> return st { buffer = applyChange textFile deleteCharBack True }
+          '\ESC' -> return st { buffer = applyChange textFile deleteChar True }
+          '\EOT' -> return st { buffer = applyChange textFile deleteChar True }
+          '\v' -> return st { buffer = applyChange textFile deleteLine True }
+          '\NAK' -> return st { buffer = undoChange textFile }
+          '\EM' -> return st { buffer = redoChange textFile }
+          -- Unmodifying
           '\STX' -> return st { buffer = textFile { textZipper = colBack zip }}
           '\ACK' -> return st { buffer = textFile { textZipper = colForward zip }}
           '\DLE' -> return st { buffer = textFile { textZipper = lineUp zip }}
@@ -56,8 +56,8 @@ input st = do
                                                   iterate lineUp zip !! 30 }}
           '\SYN' -> return st { buffer = textFile { textZipper =
                                                     iterate lineDown zip !! 30 }}
-          _ -> return st { buffer = textFile { textZipper = insertChar zip input
-                                             , unsaved = True }}
+          -- Character insert
+          _ -> return st { buffer = applyChange textFile (insertChar input) True }
       Tutorial ->
         case input of
           '\CAN' -> return st { cmdMode = True }
@@ -75,7 +75,7 @@ input st = do
 runCommand :: KpeduState -> IO KpeduState
 runCommand st = do
   let unsav = case buffer st of
-        TextFile _ _ s -> s
+        TextFile _ _ s _ -> s
         Folder _ _ -> False
         Tutorial -> False
   st <- (case reverse . command $ st of
@@ -106,9 +106,9 @@ runCommand st = do
             'o':'p':'e':'n':' ':file -> if unsav
               then return st { notice = "File is unsaved. Force open with !open" }
               else openPath st file
-            _ -> return st
+            _ -> return st { notice = "Unrecognized command" }
         )
-  return st{ cmdMode = False, command = "" }
+  return st { cmdMode = False, command = "" }
 
 fillCommand :: KpeduState -> IO KpeduState
 fillCommand st = do
@@ -116,9 +116,15 @@ fillCommand st = do
     'o':' ':file -> do
       p <- fillPath file
       return st { command = reverse ('o':' ' : p) }
+    '!':'o':' ':file -> do
+      p <- fillPath file
+      return st { command = reverse ('!':'o':' ' : p) }
     'o':'p':'e':'n':' ':file -> do
       p <- fillPath file
       return st { command = reverse ("open " ++ p) }
+    '!':'o':'p':'e':'n':' ':file -> do
+      p <- fillPath file
+      return st { command = reverse ("!open " ++ p) }
     com -> case filter (isPrefixOf com) commands of
              [] -> return st
              (x:_) -> if com == x

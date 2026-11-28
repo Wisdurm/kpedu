@@ -37,12 +37,13 @@ openPath st path = do
         return st { buffer = TextFile { textZipper = initTextZipper (T.unpack content)
                                       , filePath = path
                                       , unsaved = False
+                                      , history = ([],[])
                                       }
                   , notice = "" }
 
 saveFile :: KpeduState -> IO KpeduState
 saveFile st = do
-  let TextFile zip path _ = buffer st
+  let TextFile zip path _ his = buffer st
       (TextZipper (xs,ys) _) = zip
       content = T.unlines (reverse xs ++ ys)
   if not . null $ path then do
@@ -50,13 +51,14 @@ saveFile st = do
     return st { buffer = TextFile { textZipper = zip
                                   , filePath = path
                                   , unsaved = False
+                                  , history = his
                                   }
               , notice = "" }
     else return st
 
 saveFilePath :: KpeduState -> FilePath -> IO KpeduState
 saveFilePath st path = do
-  let TextFile zip _ _ = buffer st
+  let TextFile zip _ _ his = buffer st
       (TextZipper (xs,ys) _) = zip
       content = T.unlines (reverse xs ++ ys)
   if not . null $ path then do
@@ -64,6 +66,7 @@ saveFilePath st path = do
     return st { buffer = TextFile { textZipper = zip
                                   , filePath = path
                                   , unsaved = False
+                                  , history = his
                                   }
               , notice = ""}
     else return st
