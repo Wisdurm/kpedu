@@ -14,7 +14,10 @@ commands = ["open"
            ,"fault"
            ,"quit"
            ,"tutorial"
-           ,"write"]
+           ,"write"
+           ,"!open"
+           ,"!quit"
+           ,"!tutorial"]
 
 input :: KpeduState -> IO KpeduState
 input st = do
@@ -78,7 +81,10 @@ runCommand st = do
             "quit" -> if unsaved st
               then return st { notice = "File is unsaved. Force exit with !quit" }
               else exitWith ExitSuccess
-            "tutorial" -> return st { bufferType = Tutorial }
+            "!tutorial" -> return st { bufferType = Tutorial }
+            "tutorial" -> if unsaved st
+              then return st { notice = "File is unsaved. Force tutorial with !tutorial" }
+              else return st { bufferType = Tutorial }
             'w':' ':file -> saveFilePath st file
             'w':'r':'i':'t':'e':' ':file -> saveFilePath st file
             "w" -> saveFile st
