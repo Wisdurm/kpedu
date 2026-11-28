@@ -138,6 +138,7 @@ tutorialScreen = do
   let lines = ["Welcome to kpedu. Move via C-fbnp and press C-x to type commands."
               ,"You should probably be using Emacs."
               ,"Some useful commands might be:"
+              ,"\thelp - For a proper help screen"
               ,"\topen PATH - To open files and folders"
               ,"\twrite (PATH) - To save files"
               ,"\tquit - To exit"]

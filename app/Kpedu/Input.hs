@@ -15,6 +15,7 @@ commands = [ "open"
            , "quit"
            , "tutorial"
            , "write"
+           , "help"
            , "!open"
            , "!quit"
            , "!tutorial"]
@@ -94,6 +95,13 @@ runCommand st = do
               then return st { notice =
                                "File is unsaved. Force tutorial with !tutorial" }
               else return st { buffer = Tutorial }
+            "!help" -> return st { buffer = TextFile (initTextZipper helpText)
+                                            "" False ([],[]) }
+            "help" -> if unsav
+              then return st { notice =
+                               "File is unsaved. Force help with !help" }
+              else return st { buffer = TextFile (initTextZipper helpText)
+                                        "" False ([],[]) }
             'w':' ':file -> saveFilePath st file
             'w':'r':'i':'t':'e':' ':file -> saveFilePath st file
             "w" -> saveFile st

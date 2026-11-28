@@ -70,3 +70,45 @@ saveFilePath st path = do
                                   }
               , notice = ""}
     else return st
+
+helpText :: String
+helpText = unlines [
+  "Welcome to kpedu!",
+  "",
+  "# Movement",
+  "",
+  "First lets go over the basic movement keys.",
+  "Use C-f C-b C-p and C-n to move. These are the same as in Emacs",
+  "(to help remember, know that they are short for",
+  "forward, back, previous & next)",
+  "",
+  "Next, if you need a bit more speed,",
+  "you can use C-v and C-g to scroll the screen 30 lines at a time.",
+  "You can also use C-w and C-r to jump between the beginning",
+  "and end of the file.",
+  "",
+  "# Editing",
+  "",
+  "You can type text by... typing text",
+  "Deleting text can be done with backscape for backward deletion",
+  "delete for backward deletion and C-k to delete whole lines.",
+  "",
+  "You can also undo and redo edits with C-u and C-y",
+  "",
+  "# Commands",
+  "",
+  "Here is a complete list of commands in kpedu:",
+  "\t fault - Crashes kpedu",
+  "\t quit - Exits kpedu",
+  "\t tutorial - Brings up the tutorial screen ",
+  "\t help - Opens up this document ",
+  "\t write - Writes the current file to disc",
+  "\t write PATH - Writes the current document",
+  "\t  to the specified path on disc",
+  "\t open PATH - Opens the specifed path",
+  "",
+  "Some commands have some additional behaviour as well.",
+  "Every command which could cause a loss in progress (except fault)",
+  "will refuse to run if you have unsaved changes, unless you append a",
+  "! to the beginning of the command (i.e. !quit)."
+  ]
