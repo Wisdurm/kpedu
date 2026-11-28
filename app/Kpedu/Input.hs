@@ -31,39 +31,42 @@ input st = do
       '\DEL' -> return st { command = drop 1 (command st) }
       _ -> return st { command = input : (command st) }
     else
-    case bufferType st of
-      TextFile buffer ->
-        case input of
+    case buffer st of
+      TextFile zip _ _ ->
+        let textFile = buffer st
+        in case input of
           '\CAN' -> return st { cmdMode = True }
-          '\DEL' -> return st { bufferType = TextFile $ deleteCharBack buffer
-                              , unsaved = True }
-          '\ESC' -> return st { bufferType = TextFile $ deleteChar buffer
-                              , unsaved = True }
-          '\EOT' -> return st { bufferType = TextFile $ deleteChar buffer
-                              , unsaved = True }
-          '\v' -> return st { bufferType = TextFile $ deleteLine buffer
-                              , unsaved = True }
-          '\STX' -> return st { bufferType = TextFile $ colBack buffer }
-          '\ACK' -> return st { bufferType = TextFile $ colForward buffer }
-          '\DLE' -> return st { bufferType = TextFile $ lineUp buffer }
-          '\SO' -> return st { bufferType = TextFile $ lineDown buffer }
-          '\SOH' -> return st { bufferType = TextFile $ lineBeg buffer }
-          '\ENQ' -> return st { bufferType = TextFile $ lineEnd buffer }
-          '\ETB' -> return st { bufferType = TextFile $ top buffer }
-          '\DC2' -> return st { bufferType = TextFile $ bottom buffer }
-          '\a' -> return st { bufferType = TextFile $ iterate lineUp buffer !! 30 }
-          '\SYN' -> return st { bufferType = TextFile $ iterate lineDown buffer !! 30 }
-          _ -> return st { bufferType = TextFile $ insertChar buffer input
-                         , unsaved = True }
+          '\DEL' -> return st { buffer = textFile { textZipper = deleteCharBack zip
+                                                  , unsaved = True }}
+          '\ESC' -> return st { buffer = textFile { textZipper = deleteChar zip
+                                                  , unsaved = True }}
+          '\EOT' -> return st { buffer = textFile { textZipper = deleteChar zip
+                                                  , unsaved = True }}
+          '\v' -> return st { buffer = textFile { textZipper = deleteLine zip
+                                                , unsaved = True }}
+          '\STX' -> return st { buffer = textFile { textZipper = colBack zip }}
+          '\ACK' -> return st { buffer = textFile { textZipper = colForward zip }}
+          '\DLE' -> return st { buffer = textFile { textZipper = lineUp zip }}
+          '\SO' -> return st { buffer = textFile { textZipper = lineDown zip }}
+          '\SOH' -> return st { buffer = textFile { textZipper = lineBeg zip }}
+          '\ENQ' -> return st { buffer = textFile { textZipper = lineEnd zip }}
+          '\ETB' -> return st { buffer = textFile { textZipper = top zip }}
+          '\DC2' -> return st { buffer = textFile { textZipper = bottom zip }}
+          '\a' -> return st { buffer = textFile { textZipper =
+                                                  iterate lineUp zip !! 30 }}
+          '\SYN' -> return st { buffer = textFile { textZipper =
+                                                    iterate lineDown zip !! 30 }}
+          _ -> return st { buffer = textFile { textZipper = insertChar zip input
+                                             , unsaved = True }}
       Tutorial ->
         case input of
           '\CAN' -> return st { cmdMode = True }
           _ -> return st
-      Folder files ->
+      Folder files path ->
         case input of
           '\CAN' -> return st { cmdMode = True }
-          '\DLE' -> return st { bufferType = Folder $ fszUp files }
-          '\SO' -> return st { bufferType = Folder $ fszDown files }
+          '\DLE' -> return st { buffer = Folder (fszUp files) path }
+          '\SO' -> return st { buffer = Folder (fszDown files) path }
           '\n' -> case snd $ files of
                     (x:_) -> openPath st x
                     [] -> openPath st ""
@@ -71,30 +74,36 @@ input st = do
 
 runCommand :: KpeduState -> IO KpeduState
 runCommand st = do
+  let unsav = case buffer st of
+        TextFile _ _ s -> s
+        Folder _ _ -> False
+        Tutorial -> False
   st <- (case reverse . command $ st of
             "fault" -> return undefined
             "!q" -> exitWith ExitSuccess
             "!quit" -> exitWith ExitSuccess
-            "q" -> if unsaved st
+            "q" -> if unsav
               then return st { notice = "File is unsaved. Force exit with !q" }
               else exitWith ExitSuccess
-            "quit" -> if unsaved st
+            "quit" -> if unsav
               then return st { notice = "File is unsaved. Force exit with !quit" }
               else exitWith ExitSuccess
-            "!tutorial" -> return st { bufferType = Tutorial }
-            "tutorial" -> if unsaved st
-              then return st { notice = "File is unsaved. Force tutorial with !tutorial" }
-              else return st { bufferType = Tutorial }
+            "!tutorial" -> return st { buffer = Tutorial
+                                     , notice = "" }
+            "tutorial" -> if unsav
+              then return st { notice =
+                               "File is unsaved. Force tutorial with !tutorial" }
+              else return st { buffer = Tutorial }
             'w':' ':file -> saveFilePath st file
             'w':'r':'i':'t':'e':' ':file -> saveFilePath st file
             "w" -> saveFile st
             "write" -> saveFile st
             '!':'o':' ':file -> openPath st file
             '!':'o':'p':'e':'n':' ':file -> openPath st file
-            'o':' ':file -> if unsaved st
+            'o':' ':file -> if unsav
               then return st { notice = "File is unsaved. Force open with !o" }
               else openPath st file
-            'o':'p':'e':'n':' ':file -> if unsaved st
+            'o':'p':'e':'n':' ':file -> if unsav
               then return st { notice = "File is unsaved. Force open with !open" }
               else openPath st file
             _ -> return st

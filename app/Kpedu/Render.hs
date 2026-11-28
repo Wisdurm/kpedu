@@ -31,12 +31,12 @@ render st = do
     Just (h,w) -> do
       clearScreen
       setCursorPosition 0 0
-      case bufferType st of
-        TextFile content -> do
-          lineNumbers content 1 h
-          bufferContent content (h-2) (w - lineOffset)
+      case buffer st of
+        TextFile zip _ _ -> do
+          lineNumbers zip 1 h
+          bufferContent zip (h-2) (w - lineOffset)
         Tutorial -> tutorialScreen
-        Folder files -> folderContent files (h-2)
+        Folder files _ -> folderContent files (h-2)
       modeLine h w st
     Nothing -> return ()
 
@@ -45,12 +45,16 @@ modeLine h w st = do
   setSGR [SetColor Background Dull White]
   setSGR [SetColor Foreground Dull Black]
   setCursorPosition (h-2) 0
-  let fileName = case filePath st of "" -> "No file open"
-                                     _ -> filePath st
-      content = if cmdMode st
+  let content = if cmdMode st
                 then ":\"" ++ (reverse . command $ st) ++ "\""
-                else if unsaved st then "*" ++ fileName
-                     else fileName
+                else case buffer st of
+                       TextFile _ path unsav ->
+                         let fileName = case path of "" -> "No file open"
+                                                     _ -> path
+                         in if unsav then "*" ++ fileName
+                         else fileName
+                       Folder _ path -> path
+                       Tutorial -> "Type commands with C-x"
       text = case notice st of
         [] -> content
         msg -> content ++ " - " ++ notice st
@@ -58,20 +62,20 @@ modeLine h w st = do
   putStr output
   setSGR [Reset]
 
-lineNumbers :: Buffer -> Int -> Int -> IO ()
-lineNumbers buf n h
+lineNumbers :: TextZipper -> Int -> Int -> IO ()
+lineNumbers zip n h
   | n == (h-1) = return ()
   | otherwise = do
-      let (Buffer (xs, ys) _) = buf
+      let (TextZipper (xs, ys) _) = zip
           ftake = if length xs + length ys < (h-2) then 0
                   else max 0 ((length xs + 1) - (h `div` 2))
       if n + ftake > length xs + length ys
         then putStrLn "~"
         else putStrLn . show $ (n + ftake)
-      lineNumbers buf (n+1) h
+      lineNumbers zip (n+1) h
 
-bufferContent :: Buffer -> Int -> Col -> IO ()
-bufferContent (Buffer (xs,ys) col) h w = do
+bufferContent :: TextZipper -> Int -> Col -> IO ()
+bufferContent (TextZipper (xs,ys) col) h w = do
   setCursorPosition 0 0
   let dropBeg = if col >= w then col - w + 1
                 else 0
@@ -102,6 +106,7 @@ bufferContent (Buffer (xs,ys) col) h w = do
   setSGR [Reset]
 
   --print (Buffer (xs,ys) col)
+bufferContent _ _ _ = error "???"
 
 formatLine :: String -> String
 formatLine line = go line 0

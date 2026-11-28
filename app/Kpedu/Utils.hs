@@ -21,9 +21,9 @@ openPath st path = do
       Right content -> do
         fullDir <- makeAbsolute path
         setCurrentDirectory path
-        return st { bufferType = Folder ([], content)
-                  , filePath = fullDir
-                  , unsaved = False
+        return st { buffer = Folder { fsZipper = ([], content)
+                                    , folderPath = fullDir
+                                    }
                   , notice = ""}
     else do
     b <- doesFileExist path
@@ -34,30 +34,36 @@ openPath st path = do
     case r of
       Left _ -> return st { notice = "Can't open file" }
       Right content -> do
-        let buf = Buffer ([], T.lines content ) 0
-        return st { bufferType = TextFile buf
-                  , filePath = path
-                  , unsaved = False
+        return st { buffer = TextFile { textZipper = initTextZipper (T.unpack content)
+                                      , filePath = path
+                                      , unsaved = False
+                                      }
                   , notice = "" }
 
 saveFile :: KpeduState -> IO KpeduState
 saveFile st = do
-  let path = filePath st
-      TextFile (Buffer (xs,ys) _) = bufferType st
+  let TextFile zip path _ = buffer st
+      (TextZipper (xs,ys) _) = zip
       content = T.unlines (reverse xs ++ ys)
   if not . null $ path then do
     T.writeFile path content
-    return st { unsaved = False
+    return st { buffer = TextFile { textZipper = zip
+                                  , filePath = path
+                                  , unsaved = False
+                                  }
               , notice = "" }
     else return st
 
 saveFilePath :: KpeduState -> FilePath -> IO KpeduState
 saveFilePath st path = do
-  let TextFile (Buffer (xs,ys) _) = bufferType st
+  let TextFile zip _ _ = buffer st
+      (TextZipper (xs,ys) _) = zip
       content = T.unlines (reverse xs ++ ys)
   if not . null $ path then do
     T.writeFile path content
-    return st { unsaved = False
-              , filePath = path
+    return st { buffer = TextFile { textZipper = zip
+                                  , filePath = path
+                                  , unsaved = False
+                                  }
               , notice = ""}
     else return st
