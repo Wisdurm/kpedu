@@ -28,8 +28,9 @@ openPath st path = do
     else do
     b <- doesFileExist path
     p <- makeAbsolute . dropFileName $ path
+    abs <- makeAbsolute path -- readFile needs absolute
     setCurrentDirectory p
-    r <- try $ (if b then T.readFile path
+    r <- try $ (if b then T.readFile abs
                 else return "") :: IO (Either IOError T.Text)
     case r of
       Left _ -> return st { notice = "Can't open file" }

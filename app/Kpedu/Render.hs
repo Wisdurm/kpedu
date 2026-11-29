@@ -6,13 +6,14 @@ import System.Console.ANSI
 import Control.Monad
 import Data.Text (Text)
 import qualified Data.Text as T
-import Data.Char (isPrint)
+import Data.Char (isPrint, isSpace, isAlphaNum, isUpper)
+import System.FilePath (takeExtension)
 
 tabWidth :: Int
 tabWidth = 8
 
 lineOffset :: Int
-lineOffset = 3
+lineOffset = 4
 
 logo :: String
 logo = "\
@@ -24,6 +25,29 @@ logo = "\
 \█ █   ▒ ▒ ▒ ▒       █ ▀▄▄▄▀ ░ █ ▓▄▄▄▀ ░ █ ▀▄▄▄▀ ░\n\
 \█▀    ▀▄░ ░▄▓        ▀▄▄▄▄▄▀  █▄▄▄▄▄▄▀   ▀▄▄▄▄▄▀ \n"
 
+hskeywords :: [String]
+hskeywords = [ "case"
+             , "class"
+             , "data"
+             , "deriving"
+             , "do"
+             , "else"
+             , "if"
+             , "import"
+             , "in"
+             , "infix"
+             , "infixl"
+             , "infixr"
+             , "instance"
+             , "let"
+             , "of"
+             , "module"
+             , "newtype"
+             , "then"
+             , "type"
+             , "where"
+             ]
+
 render :: KpeduState -> IO ()
 render st = do
   sizes <- getTerminalSize
@@ -32,9 +56,9 @@ render st = do
       clearScreen
       setCursorPosition 0 0
       case buffer st of
-        TextFile zip _ _ _ -> do
+        TextFile zip path _ _ -> do
           lineNumbers zip 1 h
-          bufferContent zip (h-2) (w - lineOffset)
+          bufferContent zip (h-2) (w - lineOffset) (takeExtension path)
         Tutorial -> tutorialScreen
         Folder files _ -> folderContent files (h-2)
       modeLine h w st
@@ -74,8 +98,8 @@ lineNumbers zip n h
         else putStrLn . show $ (n + ftake)
       lineNumbers zip (n+1) h
 
-bufferContent :: TextZipper -> Int -> Col -> IO ()
-bufferContent (TextZipper (xs,ys) col) h w = do
+bufferContent :: TextZipper -> Int -> Col -> String -> IO ()
+bufferContent (TextZipper (xs,ys) col) h w ext = do
   setCursorPosition 0 0
   let dropBeg = if col >= w then col - w + 1
                 else 0
@@ -85,20 +109,24 @@ bufferContent (TextZipper (xs,ys) col) h w = do
   if length xs + length ys < h then do
     forM_ (reverse xs)
       (\line -> do setCursorColumn lineOffset
-                   putStrLn . formatLine . T.unpack . T.take w . T.drop dropBeg $ line)
+                   putStrLn . colorLine ext . formatLine
+                     . T.unpack . T.take w . T.drop dropBeg $ line)
     forM_ (ys)
       (\line -> do setCursorColumn lineOffset
-                   putStrLn . formatLine . T.unpack . T.take w . T.drop dropBeg $ line )
+                   putStrLn . colorLine ext .
+                     formatLine . T.unpack . T.take w . T.drop dropBeg $ line )
     -- Cursor
     setCursorPosition (length xs) ((formatPos cursorLine col) + lineOffset)
     else do
     let ftake = min (h `div` 2) (length xs)
     forM_ (reverse . take (h `div` 2) $ xs)
       (\line -> do setCursorColumn lineOffset
-                   putStrLn . formatLine . T.unpack . T.take w . T.drop dropBeg $ line)
+                   putStrLn . colorLine ext . formatLine
+                     . T.unpack . T.take w . T.drop dropBeg $ line)
     forM_ (take (h - ftake)  ys)
       (\line -> do setCursorColumn lineOffset
-                   putStrLn . formatLine . T.unpack . T.take w . T.drop dropBeg $ line )
+                   putStrLn . colorLine ext . formatLine
+                     . T.unpack . T.take w . T.drop dropBeg $ line )
     -- Cursor
     setCursorPosition ftake ((formatPos cursorLine col) + lineOffset)
   setSGR [SetColor Background Dull White]
@@ -113,6 +141,40 @@ formatLine line = go line 0
         go ('\t':line) len = let rlen = tabWidth - (len `mod` tabWidth)
                              in (take rlen  . repeat $  ' ') ++ go line (len + rlen)
         go (c:line) len = formatChar c : go line (len + (cWidth c undefined))
+
+-- | Syntax highlighting
+colorLine :: String -> String -> String
+colorLine ".hs" line = go line True
+  where go [] _ = []
+        go line stt = let word = takeWhile isAlphaNum line
+                          rest = dropWhile isAlphaNum line
+                          beg = takeWhile (not . isSpace) line
+                      in case beg of
+                           "--" -> "\ESC[0;90m" ++ rest ++ "\ESC[0;37m"
+                           "{-#" -> "\ESC[0;90m" ++ rest ++ "\ESC[0;37m"
+                           beg
+                             | take 1 beg == "\"" ->
+                               let literal = takeWhile (/='\"') (drop 1 rest)
+                                   past = dropWhile (/='\"') (drop 1 rest)
+                               in if null past
+                                  then "\ESC[0;32m\"" ++ literal ++ "\ESC[0;37m"
+                                  else "\ESC[0;32m\"" ++ literal ++ "\"\ESC[0;37m"
+                                  ++ go (drop 1 past) False
+                             | stt && (not $ elem word hskeywords) ->
+                                 "\ESC[0;36m" ++ word ++ "\ESC[0;37m"
+                                 ++ go rest False
+                             | otherwise ->
+                               case word of
+                                 [] -> (head rest) : go (drop 1 rest) False
+                                 word
+                                   | elem word hskeywords -> "\ESC[0;35m" ++ word
+                                                             ++ "\ESC[0;37m"
+                                                             ++ go rest False
+                                   | isUpper (head word) -> "\ESC[0;33m" ++ word
+                                                            ++ "\ESC[0;37m"
+                                                            ++ go rest False
+                                   | otherwise -> word ++ go rest False
+colorLine _ line = line
 
 formatChar :: Char -> Char
 formatChar c

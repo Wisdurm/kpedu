@@ -8,7 +8,7 @@ import qualified Data.Text as T
 undoLimit :: Int
 undoLimit = 500
 
-type Col = Int
+type Col = Int -- todo: max goal
 type FSZipper = ([FilePath],[FilePath])
 type History = ([TextZipper],[TextZipper])
 

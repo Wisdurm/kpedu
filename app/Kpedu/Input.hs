@@ -146,11 +146,10 @@ fillPath :: FilePath -> IO FilePath
 fillPath path = do
   let dir = dropFileName path
       file = takeFileName path
-
   p <- doesPathExist dir
-  suggestions <- if p then listDirectory dir
+  suggestions <- if p then getDirectoryContents dir
                  else do d <- getCurrentDirectory
-                         listDirectory d
+                         getDirectoryContents d
   if null suggestions then return path
     else
     if null file then return . (dir++) . head $ suggestions
